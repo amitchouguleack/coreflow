@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Document Title</title>
+    <link rel="stylesheet" href="styles.css"> <!-- Optional: include your CSS -->
+</head>
+<body>
+
+    <header>
+        <!-- Header content goes here -->
+    </header>
+
+    <nav>
+        <!-- Navigation links go here -->
+    </nav>
+
+    <main>
+        <section>
+            <!-- Section content goes here -->
+        </section>
+        
+        <article>
+            <!-- Article content goes here -->
+        </article>
+
+        <aside>
+            <!-- Sidebar or additional content goes here -->
+        </aside>
+    </main>
+
+    <footer>
+        <!-- Footer content goes here -->
+    </footer>
+
+</body>
+</html>

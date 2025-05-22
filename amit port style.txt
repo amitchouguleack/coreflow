@@ -1,0 +1,135 @@
+*@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
+/* General styles */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Roboto', sans-serif; /* Use Google Font Roboto */
+  line-height: 1.6;
+  background-color: #f9f9f9; /* Lighter background color */
+  color: #444; /* Darker grey text color */
+}
+
+/* Header Styles */
+header {
+  background: #81C784; /* Lighter green background for header */
+  color: white; /* White text color for header */
+  padding: 20px; /* Padding around header */
+  text-align: center; /* Center text in header */
+}
+
+.content-wrapper {
+  max-width: 1200px; /* Maximum width of content wrapper */
+  margin: auto; /* Center the content wrapper */
+  padding: 0 20px; /* Horizontal padding inside content wrapper */
+}
+
+nav ul {
+  display: flex; /* Flexbox layout for navigation menu */
+  list-style-type: none; /* Remove bullet points from list items */
+  justify-content: center; /* Center navigation items horizontally */
+  flex-wrap: wrap; /* Allow wrapping of items on smaller screens */
+}
+
+nav a {
+  color: white; /* White text color for links */
+  text-decoration: none;
+  padding: 10px;
+}
+
+/* Main Styles */
+main {
+  padding: 20px;
+}
+
+.portfolio-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-portfolia-piece {
+  flex-basis: 30%;
+  margin-bottom: 20px;
+  box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
+  border-radius: 5px;
+  overflow: hidden;
+  transition: .3s ease-in-out;
+  background-color: #ffffff; /* White background for portfolio pieces */
+}
+
+.home-portfolia-piece:hover {
+  transform: scale(1.05);
+}
+
+/* Responsive Images */
+img {
+  width: 100%;
+  height: auto;
+}
+
+/* Skills Section */
+.language-wrapper,
+.tools-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.skill,
+.tool {
+  flex-basis: 30%;
+  margin-bottom: .5rem;
+}
+
+/* About Section */
+.about-content-wrapper {
+  text-align: center;
+}
+
+#about img {
+  width: 100px; /* Adjusted width of images in the about section */
+}
+
+/* Contact Section */
+.contact-info {
+  margin-top: 20px; /* Added margin to contact info */
+}
+
+/* Media Queries for Responsiveness */
+
+/* Tablet Styles */
+@media (max-width: 768px) {
+  .home-portfolia-piece {
+    flex-basis: 45%; /* Makes portfolio pieces take more space */
+  }
+}
+
+/* Mobile Styles */
+@media (max-width: 480px) {
+  header {
+    padding: 15px; /* Less padding for smaller screens */
+  }
+
+  nav ul {
+    flex-direction: column; /* Stack navigation links vertically */
+  }
+
+  .home-portfolia-piece {
+    flex-basis: 100%; /* Full width for mobile */
+  }
+
+  .skill,
+  .tool {
+    flex-basis: 100%; /* Full width for skills and tools */
+  }
+
+  #about img {
+    width: 80px; /* Smaller image size for mobile */
+  }
+} 
