@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/supabase";
 import { getStripe } from "@/lib/stripe";
 import { getTwilio } from "@/lib/twilio";
-import { CONFIG } from "@/app/config";
 
 export async function GET(req: NextRequest) {
   try {
@@ -60,7 +59,6 @@ export async function GET(req: NextRequest) {
     }
 
     let stripeCustomerId = "";
-    let stripeSubId = "";
     try {
       const stripe = getStripe();
       const customer = await stripe.customers.create({
@@ -68,16 +66,8 @@ export async function GET(req: NextRequest) {
         metadata: { userId: clerkId },
       });
       stripeCustomerId = customer.id;
-
-      const subscription = await stripe.subscriptions.create({
-        customer: customer.id,
-        items: [{ price: process.env.STRIPE_PRICE_ID! }],
-        trial_period_days: CONFIG.TRIAL_DAYS,
-        metadata: { userId: clerkId },
-      });
-      stripeSubId = subscription.id;
     } catch (err) {
-      console.error("Stripe sub creation failed:", err);
+      console.error("Stripe customer creation failed:", err);
     }
 
     if (existing) {
@@ -88,8 +78,7 @@ export async function GET(req: NextRequest) {
           google_refresh_token: refreshToken,
           twilio_phone: twilioPhone || undefined,
           stripe_customer_id: stripeCustomerId || undefined,
-          stripe_subscription_id: stripeSubId || undefined,
-          status: "trial",
+          status: "active",
         })
         .eq("id", clerkId);
     } else {
@@ -99,8 +88,7 @@ export async function GET(req: NextRequest) {
         google_refresh_token: refreshToken,
         twilio_phone: twilioPhone || null,
         stripe_customer_id: stripeCustomerId || null,
-        stripe_subscription_id: stripeSubId || null,
-        status: "trial",
+        status: "active",
       });
     }
 

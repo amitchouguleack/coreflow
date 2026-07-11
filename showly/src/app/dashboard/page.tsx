@@ -3,104 +3,150 @@ import { auth } from "@clerk/nextjs/server";
 import { getDb } from "@/lib/supabase";
 import { SendTextForm } from "./form";
 import { EngineButton } from "./engine-button";
-import ProfileCard from "@/components/profile-card";
-import { ProfileTest } from "./profile-test";
-import { CreditGauge } from "./credit-gauge";
-import { AppointmentList } from "./appointment-list";
+import { StatsGrid } from "@/components/stats-grid";
+import { StatusToggle } from "@/components/status-toggle";
+import { CreditLockout } from "@/components/credit-lockout";
+import { ConnectGoogleButton } from "@/components/connect-google-button";
 
 export default async function DashboardPage() {
   const { userId } = auth();
 
   let totalTextsSent = 0;
   let totalShowsSaved = 0;
-  let totalRevenueSaved = 0;
   let businessName = "";
   let creditBalance = 0;
+  let calendarConnected = false;
 
   if (userId) {
     const supabase = getDb();
     const { data } = await supabase
       .from("accounts")
-      .select("total_texts_sent, total_shows_saved, total_revenue_saved, business_name, credit_balance")
+      .select("total_texts_sent, total_shows_saved, business_name, credit_balance, google_access_token")
       .eq("id", userId)
       .single();
 
     if (data) {
       totalTextsSent = data.total_texts_sent ?? 0;
       totalShowsSaved = data.total_shows_saved ?? 0;
-      totalRevenueSaved = data.total_revenue_saved ?? 0;
       businessName = data.business_name ?? "Your Business";
       creditBalance = data.credit_balance ?? 0;
+      calendarConnected = !!data.google_access_token;
     }
+  }
+
+  let unsentCount = 0;
+  let todayRevenue = 0;
+
+  if (userId) {
+    const supabase = getDb();
+
+    const { count } = await supabase
+      .from("message_log")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", userId)
+      .eq("status", "queued");
+    unsentCount = count ?? 0;
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const { data: attr } = await supabase
+      .from("attributions")
+      .select("revenue")
+      .eq("business_id", userId)
+      .gte("created_at", todayStart.toISOString());
+    todayRevenue = (attr || []).reduce(
+      (sum, row) => sum + ((row as Record<string, unknown>).revenue as number || 0),
+      0
+    );
   }
 
   const isLocked = creditBalance <= 0;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            {businessName}
-          </h1>
-          <p className="mt-1 text-gray-500">Dashboard</p>
-        </div>
-        <UserButton />
-      </div>
-
+    <>
       {isLocked && (
-        <div className="mt-6 rounded-2xl border-2 border-red-400 bg-red-50 p-6 text-center">
-          <p className="text-lg font-bold text-red-700">Hard Lockout — No Credits Remaining</p>
-          <p className="mt-1 text-sm text-red-500">Messaging is paused. Purchase credits to resume.</p>
-        </div>
+        <CreditLockout
+          balance={creditBalance}
+          unsentCount={unsentCount}
+          todayRevenue={todayRevenue}
+        />
       )}
 
-      <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-4">
-        <div className="rounded-2xl border border-gray-200 p-6 text-center">
-          <p className="text-4xl font-bold">{totalTextsSent}</p>
-          <p className="mt-1 text-sm text-gray-400">Texts Sent</p>
+      <div className="mx-auto max-w-2xl px-6 py-16">
+        <div className="flex items-center justify-between">
+          <h1 className="text-4xl font-black tracking-tight sm:text-5xl">{businessName}</h1>
+          <UserButton />
         </div>
-        <div className="rounded-2xl border border-gray-200 p-6 text-center">
-          <p className="text-4xl font-bold">{totalShowsSaved}</p>
-          <p className="mt-1 text-sm text-gray-400">Shows Saved</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 p-6 text-center">
-          <p className="text-4xl font-bold">${totalRevenueSaved}</p>
-          <p className="mt-1 text-sm text-gray-400">Revenue Saved</p>
-        </div>
-        <CreditGauge balance={creditBalance} locked={isLocked} />
+
+        {!calendarConnected && (
+          <section className="mt-12">
+            <ConnectGoogleButton />
+          </section>
+        )}
+        {calendarConnected && (
+          <div className="mt-12 flex items-center gap-3">
+            <div className="h-3 w-3 rounded-full bg-green-600" />
+            <span className="text-sm font-bold">Calendar connected</span>
+          </div>
+        )}
+
+        <section className="mt-16 border-t-2 border-black pt-12">
+          <h2 className="text-3xl font-black sm:text-4xl">Your numbers.</h2>
+          <div className="mt-8">
+            <StatsGrid textsSent={totalTextsSent} showsSaved={totalShowsSaved} credits={creditBalance} />
+          </div>
+        </section>
+
+        <section className="mt-16 border-t-2 border-black pt-12">
+          <h2 className="text-3xl font-black sm:text-4xl">Today</h2>
+          <p className="mt-2 text-sm text-gray-400">Tap status to cycle: Open &rarr; Confirmed &rarr; Canceled &rarr; Arrived</p>
+          <div className="mt-6">
+            <StatusToggle />
+          </div>
+        </section>
+
+        {!isLocked && (
+          <>
+            <section className="mt-16 border-t-2 border-black pt-12">
+              <h2 className="text-3xl font-black sm:text-4xl">Send a text</h2>
+              <SendTextForm />
+            </section>
+
+            <section className="mt-16 border-t-2 border-black pt-12">
+              <h2 className="text-3xl font-black sm:text-4xl">Run engine</h2>
+              <p className="mt-2 text-sm text-gray-400">Process pending calendar entries.</p>
+              <EngineButton />
+            </section>
+          </>
+        )}
+
+        {!isLocked && (
+          <section className="mt-16 border-t-2 border-black pt-12">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-5xl font-black">{creditBalance}</p>
+                <p className="mt-1 text-sm font-bold uppercase tracking-widest text-gray-400">Credits</p>
+              </div>
+              <a
+                href="#"
+                onClick={async (e) => {
+                  e.preventDefault();
+                  const res = await fetch("/api/stripe/checkout", { method: "POST" });
+                  const data = await res.json();
+                  if (data.url) window.location.href = data.url;
+                }}
+                className="border-2 border-black px-6 py-3 text-sm font-bold text-black transition-colors duration-200 hover:bg-black hover:text-white"
+              >
+                Top Up
+              </a>
+            </div>
+          </section>
+        )}
+
+        <footer className="mt-24 border-t-2 border-black pt-8">
+          <p className="text-xs text-gray-400">Your data updates in real time.</p>
+        </footer>
       </div>
-
-      <section className="mt-16">
-        <ProfileCard />
-        <ProfileTest />
-      </section>
-
-      <section className="mt-16">
-        <h2 className="text-xl font-semibold">Today&apos;s Appointments</h2>
-        <p className="mt-1 text-sm text-gray-400">Undo or toggle appointment status.</p>
-        <AppointmentList />
-      </section>
-
-      {!isLocked && (
-        <>
-          <section className="mt-16">
-            <h2 className="text-xl font-semibold">Send a Text</h2>
-            <p className="mt-1 text-sm text-gray-400">Type your message and target phone number below.</p>
-            <SendTextForm />
-          </section>
-
-          <section className="mt-16">
-            <h2 className="text-xl font-semibold">Showly Engine</h2>
-            <p className="mt-1 text-sm text-gray-400">Process pending calendar entries — sends via Twilio and marks as done.</p>
-            <EngineButton />
-          </section>
-        </>
-      )}
-
-      <p className="mt-16 text-center text-xs text-gray-400">
-        Your data updates in real time as Showly processes your appointments.
-      </p>
-    </div>
+    </>
   );
 }

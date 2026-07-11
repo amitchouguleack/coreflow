@@ -32,12 +32,12 @@ export function EngineButton() {
       <button
         onClick={handleRun}
         disabled={running}
-        className="rounded-xl bg-green-700 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-green-600 active:scale-[0.98] disabled:opacity-50"
+        className="w-full border-4 border-black bg-black px-6 py-4 text-sm font-bold text-white transition-colors duration-200 hover:bg-white hover:text-black disabled:opacity-50"
       >
         {running ? "Running..." : "Run Engine"}
       </button>
       {result && (
-        <p className="mt-2 text-sm text-gray-500">{result}</p>
+        <p className="mt-3 text-sm text-gray-500">{result}</p>
       )}
     </div>
   );

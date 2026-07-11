@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import Stripe from "stripe";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2023-10-16",
-});
+import { auth } from "@clerk/nextjs/server";
+import { getStripe } from "@/lib/stripe";
+import { CONFIG } from "@/app/config";
 
 export async function POST(req: NextRequest) {
-  const { businessId, credits } = await req.json();
-
-  if (!businessId || !credits) {
-    return NextResponse.json({ error: "Missing businessId or credits" }, { status: 400 });
+  const { userId } = auth();
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const unitAmount = credits === 50 ? 2000 : credits === 200 ? 5000 : 10000;
+  const stripe = getStripe();
+  const origin = req.headers.get("origin") || process.env.NEXT_PUBLIC_BASE_URL;
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -20,18 +18,18 @@ export async function POST(req: NextRequest) {
       {
         price_data: {
           currency: "usd",
-          product_data: { name: `${credits} Credits` },
-          unit_amount: unitAmount,
+          product_data: { name: `${CONFIG.CREDITS_PER_PURCHASE} Credits` },
+          unit_amount: CONFIG.PRICE * 100,
         },
         quantity: 1,
       },
     ],
     metadata: {
-      user_id: businessId,
-      credits: String(credits),
+      user_id: userId,
+      credits: String(CONFIG.CREDITS_PER_PURCHASE),
     },
-    success_url: `${req.headers.get("origin") || process.env.NEXT_PUBLIC_BASE_URL}/dashboard?refill=ok`,
-    cancel_url: `${req.headers.get("origin") || process.env.NEXT_PUBLIC_BASE_URL}/dashboard`,
+    success_url: `${origin}/dashboard?refill=ok`,
+    cancel_url: `${origin}/dashboard`,
   });
 
   return NextResponse.json({ url: session.url });

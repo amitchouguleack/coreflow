@@ -1,13 +1,19 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function ClientCheckInPage() {
   const { businessId } = useParams<{ businessId: string }>();
+  const searchParams = useSearchParams();
+  const cid = searchParams.get("cid");
+  const phone = searchParams.get("phone");
+
   const [businessName, setBusinessName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [status, setStatus] = useState<"form" | "arrived" | "opted_out" | "error">("form");
+  const [lookupPhone, setLookupPhone] = useState("");
+  const [status, setStatus] = useState<"form" | "checked-in" | "opted-out" | "loading" | "error">(
+    cid || phone ? "loading" : "form"
+  );
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
@@ -19,15 +25,25 @@ export default function ClientCheckInPage() {
       .catch(() => setBusinessName("the business"));
   }, [businessId]);
 
+  useEffect(() => {
+    if ((cid || phone) && status === "loading") {
+      setLookupPhone(phone || "");
+      setStatus("form");
+    }
+  }, [cid, phone, status]);
+
   async function handleCheckIn() {
-    if (!phone.trim()) return;
-    const res = await fetch("/api/client/arrive", {
+    const phoneToUse = lookupPhone || phone;
+    if (!phoneToUse && !cid) return;
+
+    setStatus("loading");
+    const res = await fetch("/api/checkin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ businessId, phone: phone.trim() }),
+      body: JSON.stringify({ businessId, cid, phone: phoneToUse }),
     });
     if (res.ok) {
-      setStatus("arrived");
+      setStatus("checked-in");
     } else {
       const data = await res.json();
       setErrorMsg(data.error || "Something went wrong");
@@ -36,14 +52,17 @@ export default function ClientCheckInPage() {
   }
 
   async function handleOptOut() {
-    if (!phone.trim()) return;
-    const res = await fetch("/api/client/optout", {
+    const phoneToUse = lookupPhone || phone;
+    if (!phoneToUse && !cid) return;
+
+    setStatus("loading");
+    const res = await fetch("/api/optout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ businessId, phone: phone.trim() }),
+      body: JSON.stringify({ businessId, cid, phone: phoneToUse }),
     });
     if (res.ok) {
-      setStatus("opted_out");
+      setStatus("opted-out");
     } else {
       const data = await res.json();
       setErrorMsg(data.error || "Something went wrong");
@@ -51,24 +70,25 @@ export default function ClientCheckInPage() {
     }
   }
 
-  if (status === "arrived") {
+  if (status === "checked-in") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-        <div className="text-6xl">&#10003;</div>
-        <h1 className="mt-6 text-3xl font-bold">You&apos;re checked in!</h1>
-        <p className="mt-2 text-lg text-gray-500">
-          Make yourself comfortable. {businessName} has been notified.
+        <div className="text-8xl text-green-600">&#10003;</div>
+        <h1 className="mt-8 text-5xl font-black">You&apos;re in.</h1>
+        <p className="mt-4 text-xl text-gray-500">
+          {businessName} has been notified.
         </p>
       </div>
     );
   }
 
-  if (status === "opted_out") {
+  if (status === "opted-out") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-        <h1 className="text-3xl font-bold">You&apos;ve been opted out</h1>
-        <p className="mt-2 text-lg text-gray-500">
-          You will no longer receive text messages from {businessName}.
+        <div className="text-8xl text-red-600">&#10007;</div>
+        <h1 className="mt-8 text-5xl font-black">Done.</h1>
+        <p className="mt-4 text-xl text-gray-500">
+          You won&apos;t receive messages from {businessName} anymore.
         </p>
       </div>
     );
@@ -77,43 +97,55 @@ export default function ClientCheckInPage() {
   if (status === "error") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-        <h1 className="text-3xl font-bold text-red-600">Something went wrong</h1>
-        <p className="mt-2 text-gray-500">{errorMsg}</p>
+        <h1 className="text-5xl font-black">Oops.</h1>
+        <p className="mt-4 text-xl text-gray-500">{errorMsg}</p>
+        <button
+          onClick={() => setStatus("form")}
+          className="mt-8 border-4 border-black px-8 py-4 text-lg font-bold"
+        >
+          Try Again
+        </button>
       </div>
     );
   }
 
+  const hasIdentity = !!(cid || phone);
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-      <h1 className="text-3xl font-bold">{businessName}</h1>
-      <p className="mt-2 text-gray-500">Enter your phone number to check in or opt out.</p>
+      <h1 className="text-5xl font-black">{businessName}</h1>
+      <p className="mt-4 text-xl text-gray-500">
+        {hasIdentity ? "Tap below." : "Enter your phone number to continue."}
+      </p>
 
-      <input
-        type="tel"
-        placeholder="+1XXXXXXXXXX"
-        value={phone}
-        onChange={(e) => setPhone(e.target.value)}
-        className="mt-8 w-full max-w-xs rounded-xl border border-gray-300 px-4 py-3 text-center text-lg outline-none focus:border-black"
-      />
+      {!hasIdentity && (
+        <input
+          type="tel"
+          placeholder="Your phone number"
+          value={lookupPhone}
+          onChange={(e) => setLookupPhone(e.target.value)}
+          className="mt-10 w-full max-w-sm border-4 border-black bg-white px-6 py-4 text-center text-xl font-bold outline-none placeholder:text-gray-400"
+        />
+      )}
 
-      <div className="mt-6 flex gap-4">
+      <div className="mt-8 flex w-full max-w-sm flex-col gap-4">
         <button
           onClick={handleCheckIn}
-          disabled={!phone.trim()}
-          className="rounded-xl bg-black px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-gray-800 active:scale-[0.98] disabled:opacity-50"
+          disabled={!hasIdentity && !lookupPhone.trim()}
+          className="w-full rounded-2xl bg-green-600 px-8 py-10 text-3xl font-black text-white transition-all duration-200 hover:bg-green-700 active:scale-[0.98] disabled:opacity-30 shadow-lg"
         >
-          Tap to Check In
+          &#x1F7E2; Tap to Check In
         </button>
         <button
           onClick={handleOptOut}
-          disabled={!phone.trim()}
-          className="rounded-xl border border-gray-300 px-8 py-3 text-lg font-semibold text-gray-500 transition hover:border-red-400 hover:text-red-500 disabled:opacity-50"
+          disabled={!hasIdentity && !lookupPhone.trim()}
+          className="w-full rounded-2xl bg-red-600 px-8 py-10 text-3xl font-black text-white transition-all duration-200 hover:bg-red-700 active:scale-[0.98] disabled:opacity-30 shadow-lg"
         >
-          Opt Out
+          &#x1F6D1; Opt Out / STOP
         </button>
       </div>
 
-      <p className="mt-8 text-xs text-gray-400">Powered by Showly</p>
+      <p className="mt-12 text-xs text-gray-400">Powered by Showly</p>
     </div>
   );
 }

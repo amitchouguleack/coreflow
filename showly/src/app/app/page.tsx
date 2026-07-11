@@ -25,7 +25,8 @@ export default function DashboardPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const legalError = searchParams.get("error") === "legal-disclaimer-required";
   const [businessName, setBusinessName] = useState("");
-  const [businessType, setBusinessType] = useState(CONFIG.INDUSTRIES[0]);
+  const [businessType, setBusinessType] = useState<string>(CONFIG.INDUSTRIES[0]);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -82,22 +83,29 @@ export default function DashboardPage() {
             ))}
           </select>
           {legalError && (
-            <p className="text-sm font-medium text-red-500">You must accept the legal disclaimer to continue.</p>
+            <p className="text-sm font-medium text-red-500">
+              You must accept the legal disclaimer to continue.
+            </p>
           )}
           <label className="flex items-start gap-3 text-left text-sm text-gray-500">
             <input
               type="checkbox"
               name="legal_disclaimer"
+              checked={legalAccepted}
+              onChange={(e) => setLegalAccepted(e.target.checked)}
               required
               className="mt-0.5 h-4 w-4 rounded border-gray-300 text-black focus:ring-black"
             />
             <span>
-              I confirm that my clients have provided opt-in consent to receive automated text messages from my business. I understand that message and data rates may apply.
+              By connecting, I verify that all customer contacts imported have explicitly
+              opted in to receive service communications and automated marketing promotions
+              from this business entity. I understand that message and data rates may apply.
             </span>
           </label>
           <button
             type="submit"
-            className="rounded-xl bg-black px-8 py-4 text-lg font-semibold text-white shadow-lg transition hover:bg-gray-800 active:scale-[0.98]"
+            disabled={!legalAccepted}
+            className="rounded-xl bg-black px-8 py-4 text-lg font-semibold text-white shadow-lg transition hover:bg-gray-800 active:scale-[0.98] disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Connect Google Calendar
           </button>
@@ -110,9 +118,9 @@ export default function DashboardPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
-      <h1 className="text-3xl font-bold">Showly is on duty ✅</h1>
+      <h1 className="text-3xl font-bold">Showly is on duty</h1>
       <p className="mt-4 text-lg text-gray-600">
-        We text your clients daily at 6pm. Do nothing.
+        We text your clients 3 times daily. Do nothing.
       </p>
       <div className="mt-8 flex gap-8 text-center">
         <div>
@@ -130,14 +138,6 @@ export default function DashboardPage() {
           <p className="text-sm text-gray-400">Saved</p>
         </div>
       </div>
-      <form action="/api/stripe/portal" method="POST" className="mt-10">
-        <button
-          type="submit"
-          className="rounded-xl border border-gray-300 px-6 py-3 text-sm text-gray-500 transition hover:border-red-400 hover:text-red-500"
-        >
-          Cancel Subscription
-        </button>
-      </form>
       <p className="mt-4 text-xs text-gray-400">
         {account?.twilio_phone ?? "Phone pending"}
       </p>

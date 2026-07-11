@@ -9,5 +9,5 @@ export default clerkMiddleware((auth, req) => {
 });
 
 export const config = {
-  matcher: ["/((?!.+\\.[\\w]+$|_next).*)", "/", "/(api|trpc)(.*)", "/__clerk/:path*"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|dev|demo).*)"],
 };

@@ -43,11 +43,11 @@ export function TermsModal() {
               </section>
               <section>
                 <h3 className="mb-1 font-semibold text-gray-900">2. Billing</h3>
-                <p>Subscription is ${CONFIG.PRICE}/month. You get a {CONFIG.TRIAL_DAYS}-day free trial. If you cancel during the trial, you pay nothing. After the trial, you are charged automatically each month. Cancel anytime and you won&apos;t be charged again. No refunds for partial months.</p>
+                <p>Showly uses a credit-based system. You purchase credit top-ups for ${CONFIG.PRICE} per {CONFIG.CREDITS_PER_PURCHASE} credits. Each text message sent uses 1 credit. Credits do not expire. No recurring charges or subscriptions.</p>
               </section>
               <section>
-                <h3 className="mb-1 font-semibold text-gray-900">3. Cancellation</h3>
-                <p>You can cancel from your account dashboard or by emailing us. Your access continues until the end of the current billing period. We do not prorate refunds.</p>
+                <h3 className="mb-1 font-semibold text-gray-900">3. Refunds</h3>
+                <p>All credit purchases are final. We do not offer refunds for unused credits. You can request account deletion by emailing us.</p>
               </section>
               <section>
                 <h3 className="mb-1 font-semibold text-gray-900">4. Your Content</h3>

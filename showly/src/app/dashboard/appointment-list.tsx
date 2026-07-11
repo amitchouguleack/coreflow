@@ -48,30 +48,30 @@ export function AppointmentList() {
     }
   }
 
-  if (loading) return <p className="mt-4 text-sm text-gray-400">Loading appointments...</p>;
+  if (loading) return <p className="mt-4 text-sm text-gray-400">Loading...</p>;
   if (appointments.length === 0) return <p className="mt-4 text-sm text-gray-400">No appointments today.</p>;
 
   return (
-    <div className="mt-4 space-y-3">
+    <div className="mt-6 space-y-4">
       {appointments.map((appt) => {
         const tag = getCurrentTag(appt.summary);
         const cleanSummary = appt.summary.replace(/^\[?(CONFIRMED|CANCELED|ARRIVED)\]?\s*/i, "").trim();
 
         return (
-          <div key={appt.id} className="flex items-center justify-between rounded-xl border border-gray-200 p-4">
+          <div key={appt.id} className="flex items-center justify-between border-b-2 border-black pb-4">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium truncate">{cleanSummary || appt.summary}</p>
+              <p className="text-sm font-bold">{cleanSummary || appt.summary}</p>
               <p className="text-xs text-gray-400">{formatTime(appt.start)}</p>
             </div>
             <div className="ml-4 flex items-center gap-2">
-              <span className={`text-xs font-semibold uppercase ${tag === "ARRIVED" ? "text-green-600" : tag === "CANCELED" ? "text-red-500" : "text-gray-400"}`}>
+              <span className={`text-xs font-bold uppercase ${tag === "ARRIVED" ? "text-black" : "text-gray-400"}`}>
                 {tag}
               </span>
               <div className="flex gap-1">
                 {tag !== "ARRIVED" && (
                   <button
                     onClick={() => toggleStatus(appt.id, "[ARRIVED]")}
-                    className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-medium text-green-700 transition hover:bg-green-200"
+                    className="border border-black px-3 py-1 text-xs font-bold text-black transition-colors duration-200 hover:bg-black hover:text-white"
                   >
                     Arrived
                   </button>
@@ -79,7 +79,7 @@ export function AppointmentList() {
                 {tag !== "CANCELED" && (
                   <button
                     onClick={() => toggleStatus(appt.id, "[CANCELED]")}
-                    className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-200"
+                    className="border border-gray-300 px-3 py-1 text-xs font-bold text-gray-400 transition-colors duration-200 hover:border-black hover:text-black"
                   >
                     Cancel
                   </button>
@@ -87,7 +87,7 @@ export function AppointmentList() {
                 {tag !== "OPEN" && (
                   <button
                     onClick={() => toggleStatus(appt.id, "[OPEN]")}
-                    className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-200"
+                    className="border border-gray-300 px-3 py-1 text-xs font-bold text-gray-400 transition-colors duration-200 hover:border-black hover:text-black"
                   >
                     Undo
                   </button>

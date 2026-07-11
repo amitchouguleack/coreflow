@@ -20,10 +20,41 @@ export async function POST(req: NextRequest) {
 
   const supabase = getDb();
 
+  if (event.type === "checkout.session.completed") {
+    const session = event.data.object as {
+      metadata?: { user_id?: string };
+      id: string;
+      amount_total?: number;
+    };
+    const userId = session.metadata?.user_id;
+    const amount = session.amount_total ?? 0;
+
+    if (userId) {
+      const { data: account } = await supabase
+        .from("accounts")
+        .select("credit_balance")
+        .eq("id", userId)
+        .single();
+
+      const currentBalance = account?.credit_balance ?? 0;
+
+      await supabase
+        .from("accounts")
+        .update({ credit_balance: currentBalance + 1000 })
+        .eq("id", userId);
+
+      await supabase.from("credit_purchases").insert({
+        user_id: userId,
+        amount,
+        credits: 1000,
+        stripe_session_id: session.id,
+      });
+    }
+  }
+
   if (event.type === "customer.subscription.deleted") {
     const subscription = event.data.object as { metadata: { user_id?: string } };
     const userId = subscription.metadata?.user_id;
-
     if (userId) {
       await supabase
         .from("accounts")
@@ -38,45 +69,11 @@ export async function POST(req: NextRequest) {
       status: string;
     };
     const userId = subscription.metadata?.user_id;
-
     if (userId && subscription.status === "active") {
       await supabase
         .from("accounts")
         .update({ status: "active" })
         .eq("id", userId);
-    }
-  }
-
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object as {
-      metadata?: { user_id?: string; credits?: string };
-      id: string;
-      amount_total?: number;
-    };
-    const userId = session.metadata?.user_id;
-    const credits = parseInt(session.metadata?.credits || "0", 10);
-    const amount = session.amount_total ?? 0;
-
-    if (userId && credits > 0) {
-      const { data: account } = await supabase
-        .from("accounts")
-        .select("credit_balance")
-        .eq("id", userId)
-        .single();
-
-      const currentBalance = account?.credit_balance ?? 0;
-
-      await supabase
-        .from("accounts")
-        .update({ credit_balance: currentBalance + credits })
-        .eq("id", userId);
-
-      await supabase.from("credit_purchases").insert({
-        user_id: userId,
-        amount,
-        credits,
-        stripe_session_id: session.id,
-      });
     }
   }
 
