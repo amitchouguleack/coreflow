@@ -37,6 +37,14 @@ Showly is an automated receptionist for **any service business in the USA** — 
 - TCPA compliance (STOP keyword interceptor, always returns 200)
 - Privacy checkbox on onboarding
 
+### Landing Page
+- Hero: "Autopilot receptionist for any service business" + "Your clients no-show. You lose money."
+- 3 Steps: Connect calendar → Showly texts for you → Clients check in
+- 3 Texts A Day: 8AM deal blast, 6PM lockdown, hourly reminder
+- Industries section: Hair Salons, Barbershops, Nail Salons, Massage & Spas, Dental Offices, Auto Repair, Pet Grooming, Medical/Med-Spas, Waxing Centers, Legal Offices, Any appointment business
+- Proof: revenue numbers per industry
+- Pricing: $30/1000 credits
+
 ### Dev/Demo Tools
 - Mock SMS mode (zero-cost testing, no real texts sent)
 - Dev dashboard at `/dev` (trigger blasts, simulate lockout)
