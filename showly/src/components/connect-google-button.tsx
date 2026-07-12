@@ -11,7 +11,7 @@ export function ConnectGoogleButton({ connected = false }: ConnectGoogleButtonPr
 
   function handleConnect() {
     setLoading(true);
-    window.location.href = "/api/auth/callback";
+    window.location.href = "/app";
   }
 
   if (connected) {

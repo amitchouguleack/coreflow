@@ -11,12 +11,18 @@ import {
   formatTime,
 } from "@/lib/google";
 import { sendSms, incrementTextsSent } from "@/lib/message";
+import { deductCredit } from "@/lib/guard";
+import { logFailure, alertDiscord } from "@/lib/monitoring";
 
 export const dailyDealBlast = inngest.createFunction(
   {
     id: "daily-deal-blast",
     name: "8AM Daily Deal Blast",
     triggers: [{ cron: "0 8 * * *" }],
+    onFailure: async ({ event, error }) => {
+      logFailure(event.data.function_id, error, event);
+      await alertDiscord(event.data.function_id, error, event);
+    },
   },
   async ({ step }) => {
     const supabase = getDb();
@@ -61,13 +67,29 @@ export const dailyDealBlast = inngest.createFunction(
         );
 
         const phoneSet = new Set<string>();
+        const phoneToName = new Map<string, string>();
         for (const evt of pastEvents) {
           const phoneResult = extractAndCleanPhone(evt.summary || "", evt.description || "");
-          if (phoneResult) phoneSet.add(phoneResult.phone);
+          if (phoneResult) {
+            phoneSet.add(phoneResult.phone);
+            if (!phoneToName.has(phoneResult.phone)) {
+              phoneToName.set(phoneResult.phone, phoneResult.name);
+            }
+          }
         }
 
         const uniquePhones = Array.from(phoneSet);
         if (uniquePhones.length === 0) return { blasted: 0 };
+
+        const customerBatch = uniquePhones.map((phone) => ({
+          business_id: account.id,
+          first_name: phoneToName.get(phone) || null,
+          phone,
+          last_visit: new Date().toISOString(),
+        }));
+        await supabase
+          .from("customers")
+          .upsert(customerBatch, { onConflict: "business_id,phone" });
 
         const creditBalance = (account as Record<string, unknown>).credit_balance as number ?? 0;
         if (creditBalance < uniquePhones.length) {
@@ -86,27 +108,31 @@ export const dailyDealBlast = inngest.createFunction(
 
         const smsFooter = " Reply STOP to opt out. Powered by Showly.";
 
+        const aiRes = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `You are a casual receptionist for ${businessName}. Write a short friendly text about ${openSlotCount} open slots today, offering ${discount} off. Include the link ${checkinUrl}. CRITICAL: The message body (before the link and legal footer) MUST be under 140 characters total. No quotes, no hashtags.`,
+            },
+            { role: "user", content: "Generate the deal blast SMS." },
+          ],
+          max_tokens: 100,
+        });
+
+        const aiText = aiRes.choices[0]?.message?.content?.trim();
+        if (!aiText) return { blasted: 0 };
+
+        const body = `${aiText}\n${smsFooter}`;
+
         for (const phone of uniquePhones) {
           if (await isOptedOutBlacklist(account.id, phone)) continue;
 
-          const aiRes = await openai.chat.completions.create({
-            model: "gpt-4o-mini",
-            messages: [
-              {
-                role: "system",
-                content: `You are a casual receptionist for ${businessName}. Write a short friendly text about ${openSlotCount} open slots today, offering ${discount} off. Include the link ${checkinUrl}. CRITICAL: The message body (before the link and legal footer) MUST be under 140 characters total. No quotes, no hashtags.`,
-              },
-              { role: "user", content: "Generate the deal blast SMS." },
-            ],
-            max_tokens: 100,
-          });
-
-          const aiText = aiRes.choices[0]?.message?.content?.trim();
-          if (!aiText) continue;
-
-          const body = `${aiText}\n${smsFooter}`;
           const sent = await sendSms(account.id, account.twilio_phone, phone, body);
-          if (sent) blasted++;
+          if (sent) {
+            blasted++;
+            await deductCredit(account.id);
+          }
         }
 
         if (blasted > 0) {
@@ -128,6 +154,10 @@ export const nightBeforeLockdown = inngest.createFunction(
     id: "night-before-lockdown",
     name: "6PM Night Before Lockdown",
     triggers: [{ cron: "0 18 * * *" }],
+    onFailure: async ({ event, error }) => {
+      logFailure(event.data.function_id, error, event);
+      await alertDiscord(event.data.function_id, error, event);
+    },
   },
   async ({ step }) => {
     const supabase = getDb();
@@ -156,11 +186,20 @@ export const nightBeforeLockdown = inngest.createFunction(
         const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
         let confirmed = 0;
 
+        const customerBatch: Array<{ business_id: string; first_name: string | null; phone: string; last_visit: string }> = [];
+
         for (const event of events) {
           const phoneResult = extractAndCleanPhone(event.summary || "", event.description || "");
           if (!phoneResult) continue;
 
           if (await isOptedOutBlacklist(account.id, phoneResult.phone)) continue;
+
+          customerBatch.push({
+            business_id: account.id,
+            first_name: phoneResult.name,
+            phone: phoneResult.phone,
+            last_visit: new Date().toISOString(),
+          });
 
           const startTime = event.start?.dateTime || event.start?.date || "";
           const timeFormatted = formatTime(startTime);
@@ -168,10 +207,19 @@ export const nightBeforeLockdown = inngest.createFunction(
             ? (event.summary || "").split("-")[1]?.trim() || "appointment"
             : "appointment";
 
-          const body = `Reminder: You're booked tomorrow at ${timeFormatted} for ${service} at ${businessName}. Tap below to confirm or reschedule.\n[Confirm] ${baseUrl}/confirm?e=${event.id}\n[Reschedule] ${baseUrl}/reschedule?e=${event.id}\nReply STOP to opt out. -Showly`;
+          const body = `Reminder: You're booked tomorrow at ${timeFormatted} for ${service} at ${businessName}. Tap below to confirm or reschedule.\n[Confirm] ${baseUrl}/confirm?e=${event.id}&b=${account.id}\n[Reschedule] ${baseUrl}/reschedule?e=${event.id}&b=${account.id}\nReply STOP to opt out. -Showly`;
 
           const sent = await sendSms(account.id, account.twilio_phone, phoneResult.phone, body);
-          if (sent) confirmed++;
+          if (sent) {
+            confirmed++;
+            await deductCredit(account.id);
+          }
+        }
+
+        if (customerBatch.length > 0) {
+          await supabase
+            .from("customers")
+            .upsert(customerBatch, { onConflict: "business_id,phone" });
         }
 
         if (confirmed > 0) {
@@ -193,6 +241,10 @@ export const hourlyReminder = inngest.createFunction(
     id: "hourly-reminder",
     name: "1-Hour Before Reminder",
     triggers: [{ cron: "30 * * * *" }],
+    onFailure: async ({ event, error }) => {
+      logFailure(event.data.function_id, error, event);
+      await alertDiscord(event.data.function_id, error, event);
+    },
   },
   async ({ step }) => {
     const supabase = getDb();
@@ -251,6 +303,7 @@ export const hourlyReminder = inngest.createFunction(
               }
             );
             await incrementTextsSent(account.id, 1);
+            await deductCredit(account.id);
             totalReminded++;
           }
         });

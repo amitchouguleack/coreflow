@@ -1,5 +1,5 @@
 # Showly - Live Process Doc
-Last updated: 2026-07-11 11:30 AM by OpenCode
+Last updated: 2026-07-12 6:00 AM by OpenCode
 
 ## 1. What This Micro-SaaS Does
 Showly connects to Google Calendar and runs a relentless 3-part daily SMS autopilot to fill empty slots, kill no-shows, and drive repeat visits. 8AM deal blast goes to ALL contacts with open slot count + discount from `preset_discounts`. 6PM night-before lockdown texts tomorrow's booked clients for confirmation with Confirm/Reschedule links. 1-hour-before reminder nabs day-of check-ins with Check In / Opt Out buttons. Credit system ($30/1000 credits = 70% margin) monetizes big clients while keeping small shops cheap. TCPA compliant with unconditional STOP interceptor that always returns 200.
@@ -10,20 +10,28 @@ Showly connects to Google Calendar and runs a relentless 3-part daily SMS autopi
 **Jobs:** Inngest for exact-time crons
 **SMS:** Twilio with webhook interceptors
 **Payments:** Stripe for credit refills
+**Monitoring:** Discord webhook alerts on function failure
 
 ---
 
 ## 2. Current Status
-- [x] Local dev: working (needs Google OAuth env vars to test calendar flow)
+- [x] Local dev: working
 - [x] Core features shipped: Inngest jobs, client page, TCPA webhook, lockout, dashboard, seed script
-- [ ] Tests passing: no test suite yet
-- [ ] Ready to sell: need Google OAuth env vars + Vercel deploy
+- [x] Tests passing: 16/16 vitest tests for monitoring module
+- [x] Bug fixes: 6 critical bugs found and fixed (see Phase 8)
+- [x] Monitoring: Discord webhook alerts + structured logging
+- [x] Google auth fix: refreshGoogleToken now throws with details instead of silent null
+- [ ] Ready to sell: need Vercel deploy + env vars + Inngest signup
 
 ### Core Features Shipped
 - 3 hardcoded Inngest cron jobs (8AM blast, 6PM lockdown, hourly reminder)
 - Client page `/c/[businessId]?cid=X` with 2 massive buttons (no login)
+- Confirm page `/confirm?e=eventId&b=businessId` — one-tap appointment confirmation
+- Reschedule page `/reschedule?e=eventId&b=businessId` — one-tap cancel/reschedule
 - `/api/checkin` - marks Google Calendar event as [ARRIVED]
 - `/api/optout` - inserts phone to Blacklist table
+- `/api/confirm-action` - handles confirm + reschedule actions from links
+- `/api/client/lookup` - returns business name for client page
 - TCPA STOP webhook at `/api/twilio/webhook` - always returns 200
 - Credit lockout screen with unsent count + today revenue + Stripe CTA
 - Dashboard status toggle (OPEN → CONFIRMED → CANCELED → ARRIVED cycle)
@@ -31,97 +39,120 @@ Showly connects to Google Calendar and runs a relentless 3-part daily SMS autopi
 - Seed script: "Glam Studio" with 1500 customers, 8 events, 2hr gap
 - Stripe checkout ($30/1000 credits) + webhook for credit increment
 - Google Calendar helpers (token refresh, events, patches, empty slot calc)
+- Customer sync: blast + lockdown jobs upsert customers from calendar events
+- Credit deduction: every SMS sent deducts 1 credit via `deductCredit()`
+- AI blast: generates message once, sends to all contacts (not per-contact)
+- Discord failure alerts with structured embeds
+- Structured JSON logging for all function failures
+- Vitest test suite for monitoring module
 
 ---
 
 ## 3. What We Did This Session
 
-### Phase 1: Inngest + Core Business Logic
-- 2026-07-11 10:20 AM: Installed inngest + tsx dependencies
-- 2026-07-11 10:25 AM: Created Inngest client at src/lib/inngest.ts
-- 2026-07-11 10:27 AM: Created Google Calendar helpers at src/lib/google.ts (refreshGoogleToken, getCalendarEvents, patchEventSummary, calculateEmptySlots, getTodayRange, getTomorrowRange, formatTime)
-- 2026-07-11 10:28 AM: Created SMS send helper at src/lib/message.ts (sendSms with blacklist check, incrementTextsSent)
-- 2026-07-11 10:30 AM: Built all 3 Inngest functions in src/inngest/functions.ts
-  - daily-deal-blast (8AM cron): scans empty slots, AI generates SMS, checks credits, sends to ALL contacts
-  - night-before-lockdown (6PM cron): texts tomorrow's booked clients
-  - hourly-reminder (30min cron): sends reminder 60min before events, tags [REMIND]
-- 2026-07-11 10:32 AM: Created Inngest serve endpoint at /api/inngest/route.ts
+### Phase 1-7: Initial Build (2026-07-11)
+- Phases 1-7 completed as documented previously (Inngest, client pages, dashboard, seed, migrations, mock mode)
 
-### Phase 2: Client-Facing Pages + TCPA
-- 2026-07-11 10:33 AM: Built /api/checkin endpoint - finds next event today, marks [ARRIVED]
-- 2026-07-11 10:33 AM: Built /api/optout endpoint - inserts to Blacklist + opted_out_numbers
-- 2026-07-11 10:34 AM: Refactored client page /c/[businessId] with ?cid= param support + 2 massive buttons
-- 2026-07-11 10:35 AM: Built TCPA STOP webhook at /api/twilio/webhook (regex STOP|QUIT|UNSUBSCRIBE|CANCEL|END, always 200)
+### Phase 8: Full Code Audit + Bug Fixes (2026-07-12)
+Audit found 6 critical bugs that would have broken the product in production:
 
-### Phase 3: Dashboard + Monetization
-- 2026-07-11 10:36 AM: Built lockout screen at /dashboard/lockout (server + client components)
-- 2026-07-11 10:37 AM: Refactored status-toggle.tsx with cycling toggle (OPEN→CONFIRMED→CANCELED→ARRIVED)
-- 2026-07-11 10:38 AM: Updated dashboard page with lockout data (unsentCount, todayRevenue from attributions)
-- 2026-07-11 10:39 AM: Fixed connect-google-button redirect to /api/auth/callback
-- 2026-07-11 10:40 AM: Wired privacy checkbox to onboarding (blocks Google Connect until checked)
-- 2026-07-11 10:41 AM: Updated Stripe webhook for credit increment
+**Bug 1: Missing `/api/client/lookup` route**
+- Client check-in page called `/api/client/lookup?id=${businessId}` to get business name
+- Route was deleted in Phase 5 dead code cleanup
+- Fix: Created `src/app/api/client/lookup/route.ts`
 
-### Phase 4: Seed + Migration + Config
-- 2026-07-11 10:42 AM: Created seed script (scripts/seed.ts) - Glam Studio, 1500 customers, 8 events, 2hr gap
-- 2026-07-11 10:43 AM: Created migration 008 for customers, message_log, attributions tables + preset_discounts column
-- 2026-07-11 10:44 AM: Updated package.json with seed script, vercel.json cleared (Inngest handles scheduling now)
-- 2026-07-11 10:45 AM: Fixed all TypeScript + ESLint errors - clean build
+**Bug 2: Missing `/confirm` and `/reschedule` pages**
+- 6PM lockdown SMS sent links to `/confirm?e=eventId` and `/reschedule?e=eventId`
+- These pages never existed — customers clicking links got 404
+- Fix: Created `src/app/confirm/page.tsx`, `src/app/reschedule/page.tsx`, `src/app/api/confirm-action/route.ts`
+- Updated lockdown function to include business ID in URLs: `?e=eventId&b=businessId`
 
-### Phase 5: Dead Code Cleanup
-- 2026-07-11 10:51 AM: Removed dead code: old cron routes (/api/cron/*), growth-engine.ts, credit-guard.ts, profile-test.tsx
-- 2026-07-11 10:52 AM: Removed dead API routes: /api/engine, /api/blast, /api/client/*
-- 2026-07-11 10:53 AM: Removed dead components: notification-settings.tsx, suggestion-box.tsx, profile-card.tsx, opt-in-checkbox.tsx
-- 2026-07-11 10:54 AM: Removed old /api/twilio/incoming route (replaced by /webhook)
-- 2026-07-11 10:54 AM: Removed unused lib/supabase-server.ts
-- 2026-07-11 10:55 AM: Inlined landing page CTA (was OptInCheckbox component)
-- 2026-07-11 10:55 AM: Merged PROGRESS.md into PROCESS.md, deleted PROGRESS.md
+**Bug 3: Google Connect button wrong redirect**
+- Dashboard's `connect-google-button.tsx` redirected to `/api/auth/callback`
+- That's the OAuth callback endpoint (expects `?code=` param) — not the initiation endpoint
+- Fix: Changed redirect to `/app` (the setup flow)
 
-### Phase 6: Mock Mode (Zero-Cost Testing)
-- 2026-07-11 11:00 AM: Created src/lib/mock-sms.ts - JSON file-based SMS logger with click tracking
-- 2026-07-11 11:01 AM: Modified src/lib/message.ts - checks MOCK_TWILIO env flag, logs to mock instead of Twilio
-- 2026-07-11 11:02 AM: Created /api/dev/sms-log route - CRUD for mock SMS log
-- 2026-07-11 11:03 AM: Created /api/dev/simulate route - trigger blast/lockdown/reminder, simulate lockout, reset credits
-- 2026-07-11 11:04 AM: Built /dev/sms-log page - live SMS log with click simulation buttons
-- 2026-07-11 11:05 AM: Built /dev page - testing dashboard with trigger buttons, lockout sim, revenue math
-- 2026-07-11 11:06 AM: Built /demo page - sales script generator with auto-animating lockout screen
-- 2026-07-11 11:07 AM: Added MOCK_TWILIO=true to .env.local
-- 2026-07-11 11:08 AM: Updated middleware to skip auth for /dev and /demo routes
-- 2026-07-11 11:09 AM: Added .mock/ to .gitignore, MOCK_TWILIO to .env.example
-- 2026-07-11 11:10 AM: Fixed lint error, clean build verified
-- 2026-07-11 11:15 AM: Added dotenv to package.json for seed script to load .env.local
-- 2026-07-11 11:20 AM: Fixed seed.ts upsert conflict - was using onConflict:"id" (GENERATED IDENTITY), changed to onConflict:"business_id,phone"
-- 2026-07-11 11:25 AM: First migration attempt failed - requesting_user_id() function didn't exist, RLS policies broke
-- 2026-07-11 11:30 AM: Rewrote RUN_ALL_MIGRATIONS.sql as bare minimum - no RLS, no policies, no functions, no foreign keys. Just ALTER + CREATE TABLE. Migrated successfully in Supabase SQL Editor.
+**Bug 4: Credits never deducted**
+- `deductCredit()` existed in `guard.ts` but was never called anywhere
+- Users got unlimited free texts once they had >0 credits
+- Fix: Added `await deductCredit(account.id)` after every successful SMS in all 3 Inngest jobs
 
-### Phase 7: Migration Complete - Ready for Seed
-- All 5 tables now exist in Supabase: accounts (ALTERed), customers, message_log, blacklist, attributions
-- MOCK_TWILIO=true set in .env.local
-- Seed script fixed and ready: `npm run seed`
-- Key lesson: Supabase new-style keys (sb_publishable_*/sb_secret_*) - only publishable key works for REST queries
+**Bug 5: No customer sync from Google Calendar**
+- `customers` table existed but nothing populated it
+- Fix: Blast job upserts from past 30 days of events; lockdown job upserts from tomorrow's events
+
+**Bug 6: AI blast generated unique text per contact**
+- 1000 contacts = 1000 OpenAI API calls (slow + $0.50+/day)
+- Fix: Moved AI call outside the loop — generates once, sends same message to all
+
+### Phase 9: Discord Monitoring + Google Auth Fix (2026-07-12)
+
+**Monitoring module (`src/lib/monitoring.ts`):**
+- `alertDiscord()` — posts rich embed to Discord on function failure
+  - Logs warning once if `DISCORD_WEBHOOK_URL` missing (doesn't crash)
+  - Wraps Discord call in try/catch (429 rate limits, network errors don't crash caller)
+  - Accepts optional `fetchFn` param for testing
+  - Embed includes: Job name, Function ID, Time (ET), Error message, Event data keys only (no PII), Stack trace (truncated to 1500 chars)
+- `logFailure()` — structured JSON to `console.error` with function_id, job_name, error details
+- `truncate()` — safe string slicing
+- `resetDiscordWarning()` — test helper
+
+**Google auth fix (`src/lib/google.ts`):**
+- `refreshGoogleToken` now **throws** instead of returning null
+- Checks `res.ok` before parsing — surfaces Google's actual error (invalid_client, token_expired, etc.)
+- Validates `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` exist before calling Google
+- Return type changed from `string | null` to `string`
+- Root cause of 401: env vars missing in Vercel production, or refresh token revoked
+
+**Wiring:**
+- All 3 `onFailure` hooks call `logFailure()` then `alertDiscord()`
+- Functions extracted to `src/lib/monitoring.ts` for testability
+
+**Test suite (`src/lib/__tests__/monitoring.test.ts`):**
+- 16 tests, all passing
+- Tests: truncate (4), getEventDataKeys (3), logFailure (2), alertDiscord (7)
+- Covers: no env var, warning only once, correct embed structure, 429 rate limit, network error, long message truncation, missing stack trace
+
+**Files added/modified:**
+- `src/lib/monitoring.ts` — NEW
+- `src/lib/__tests__/monitoring.test.ts` — NEW
+- `src/lib/google.ts` — refreshGoogleToken throws on error
+- `src/inngest/functions.ts` — imports from monitoring, all 3 onFailure hooks updated
+- `src/app/api/client/lookup/route.ts` — NEW
+- `src/app/confirm/page.tsx` — NEW
+- `src/app/reschedule/page.tsx` — NEW
+- `src/app/api/confirm-action/route.ts` — NEW
+- `src/components/connect-google-button.tsx` — fixed redirect
+- `vitest.config.ts` — NEW
+- `package.json` — added vitest, test scripts
 
 ---
 
 ## 4. What's Next To Hit Deadline
-1. **Run `npm run seed`** — populates Glam Studio with 1500 customers, 8 events, 50 queued messages, 5 attributions
-2. **Run `npm run dev`** — start dev server
-3. **Go to `/dev`** — trigger blast, simulate lockout, verify ~$840 revenue counter works
-4. **Go to `/dev/sms-log`** — verify mock SMS logged, click buttons to simulate engagement
-5. **Go to `/demo`** — screen-record auto-animating lockout for sales pitch
-6. **Run migration 008** on Supabase — DONE ✅ (customers, message_log, attributions, blacklist, preset_discounts)
-7. **Deploy to Vercel + set env vars** — when ready to go live
-8. **Connect Inngest** — sign up at app.inngest.com
-9. **Set Twilio webhook URL** to `{BASE_URL}/api/twilio/webhook`
-10. **Add test suite** - no tests exist yet
-11. **Shorten SMS links** - currently full URLs, could hit 160 char limit
+
+### Immediate (before deploy):
+1. **Set Vercel env vars** — `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`
+2. **Deploy to Vercel** — `vercel --prod`
+3. **Connect Inngest** — sign up at app.inngest.com, link project
+4. **Set Twilio webhook URL** — `{your-domain}/api/twilio/webhook`
+
+### Hardening (before charging money):
+5. **Shorten SMS links** — long URLs blow past 160 char SMS limit
+6. **Add Google API retry logic** — no retries on failures yet
+7. **Rotate Google Client Secret** — was shared in chat, needs rotation in Google Cloud Console
+
+### Nice to have (for growth):
+8. Dashboard could show today's open slots / appointment list
+9. Landing page could use more social proof (testimonials, screenshots)
+10. Add free trial with 100 starter credits
 
 ---
 
 ## 5. Known Bugs / Tech Debt
-- SMS links not shortened - could hit 160 char limit with long URLs
+- ~~SMS links not shortened~~ — still needs fixing, could hit 160 char limit
 - No Google API retry logic (3x retry needed per spec)
-- `connect-google-button.tsx` points to `/api/auth/callback` but actual OAuth flow goes through `/api/setup` POST (intentional - setup saves business info first)
-- No test suite yet
-- Old `calendars` table in Supabase still exists but is unused (replaced by customers + message_log)
+- Old `calendars` table in Supabase still exists but is unused
+- Google Client Secret was shared in chat — needs rotation
 
 ---
 
@@ -135,6 +166,8 @@ Showly connects to Google Calendar and runs a relentless 3-part daily SMS autopi
 - Client page: `/src/app/c/[businessId]/page.tsx` - no auth, mobile-first
 - Dashboard: `/src/app/dashboard/page.tsx` - server component, auth required
 - TCPA webhook: `/src/app/api/twilio/webhook/route.ts` - always return 200
+- Monitoring: `/src/lib/monitoring.ts` - alertDiscord + logFailure, tested in `__tests__/monitoring.test.ts`
+- Google auth: `/src/lib/google.ts` - refreshGoogleToken throws on failure, check res.ok
 
 ---
 
@@ -144,21 +177,24 @@ showly/
 ├── src/
 │   ├── middleware.ts                        # Clerk auth middleware (skips /dev, /demo)
 │   ├── inngest/
-│   │   └── functions.ts                    # 3 Inngest jobs (blast, lockdown, reminder)
+│   │   └── functions.ts                    # 3 Inngest jobs + onFailure hooks
 │   ├── lib/
 │   │   ├── inngest.ts                      # Inngest client
-│   │   ├── google.ts                       # Google Calendar helpers
+│   │   ├── google.ts                       # Google Calendar helpers (throws on 401)
 │   │   ├── message.ts                      # SMS send + MOCK_TWILIO check
 │   │   ├── mock-sms.ts                     # Mock SMS logger (JSON file-based)
 │   │   ├── guard.ts                        # TCPA + credit checks
+│   │   ├── monitoring.ts                   # Discord alerts + structured logging
 │   │   ├── supabase.ts                     # Supabase admin client
 │   │   ├── stripe.ts                       # Stripe client
 │   │   ├── openai.ts                       # OpenAI client
-│   │   └── twilio.ts                       # Twilio client (only when MOCK_TWILIO=false)
+│   │   ├── twilio.ts                       # Twilio client (only when MOCK_TWILIO=false)
+│   │   └── __tests__/
+│   │       └── monitoring.test.ts          # 16 vitest tests
 │   ├── components/
 │   │   ├── status-toggle.tsx               # Cycling status toggle
 │   │   ├── credit-lockout.tsx              # Lockout overlay + modal
-│   │   ├── connect-google-button.tsx       # Google OAuth button
+│   │   ├── connect-google-button.tsx       # Google OAuth button (→ /app)
 │   │   └── stats-grid.tsx                  # 4-metric stats display
 │   └── app/
 │       ├── layout.tsx                      # Root layout (ClerkProvider)
@@ -169,6 +205,8 @@ showly/
 │       ├── app/page.tsx                    # Post-auth setup page
 │       ├── sign-in/[[...sign-in]]/page.tsx # Clerk sign-in
 │       ├── sign-up/[[...sign-up]]/page.tsx # Clerk sign-up
+│       ├── confirm/page.tsx                # Customer confirm appointment
+│       ├── reschedule/page.tsx             # Customer reschedule/cancel
 │       ├── dashboard/
 │       │   ├── page.tsx                    # Main dashboard
 │       │   ├── lockout/page.tsx            # Full lockout screen (server)
@@ -189,6 +227,8 @@ showly/
 │           ├── inngest/route.ts            # Inngest serve endpoint
 │           ├── checkin/route.ts            # Client check-in → [ARRIVED]
 │           ├── optout/route.ts             # Client opt-out → Blacklist
+│           ├── confirm-action/route.ts     # Confirm + reschedule actions
+│           ├── client/lookup/route.ts      # Business name lookup for client page
 │           ├── auth/callback/route.ts      # Google OAuth callback
 │           ├── setup/route.ts              # Account setup + Google redirect
 │           ├── appointments/route.ts       # Fetch today's appointments
@@ -213,8 +253,10 @@ showly/
 │   ├── migration_005_profiles.sql          # Profiles table
 │   ├── migration_006_credits.sql           # Credit system
 │   ├── migration_007_blacklist.sql         # Blacklist table
-│   └── migration_008_customers_messages.sql # customers + message_log + attributions
+│   ├── migration_008_customers_messages.sql # customers + message_log + attributions
+│   └── RUN_ALL_MIGRATIONS.sql             # Bare minimum for mock mode
 ├── PROCESS.md                              # This file
+├── vitest.config.ts                        # Vitest config
 ├── .env.local                              # Environment variables
 ├── package.json
 ├── tsconfig.json
@@ -242,10 +284,11 @@ showly/
 | `TWILIO_AUTH_TOKEN` | Set | |
 | `NEXT_PUBLIC_BASE_URL` | Set | localhost:3000 |
 | `CRON_SECRET` | Set | Legacy, not needed with Inngest |
-| `GOOGLE_CLIENT_ID` | **MISSING** | Needed for Google OAuth |
-| `GOOGLE_CLIENT_SECRET` | **MISSING** | Needed for Google OAuth |
-| `INNGEST_SIGNING_KEY` | **MISSING** | Needed for Inngest |
-| `INNGEST_EVENT_KEY` | **MISSING** | Needed for Inngest |
+| `GOOGLE_CLIENT_ID` | **Set locally** | Add to Vercel before deploy |
+| `GOOGLE_CLIENT_SECRET` | **Set locally** | Add to Vercel before deploy |
+| `INNGEST_SIGNING_KEY` | **MISSING** | Get from app.inngest.com |
+| `INNGEST_EVENT_KEY` | **MISSING** | Get from app.inngest.com |
+| `DISCORD_WEBHOOK_URL` | Optional | Failure alerts to Discord |
 
 ---
 
@@ -278,6 +321,6 @@ npm run dev
 #   /c/seed-glam-studio-001  → Client check-in page (2 massive buttons)
 # Mock mode is ON (MOCK_TWILIO=true) - no real SMS sent, $0 cost
 # Supabase tables: accounts, customers, message_log, blacklist, attributions
-# Last file edited: RUN_ALL_MIGRATIONS.sql
-# Source files: 42 (36 core + 6 mock/dev/demo)
+# Source files: 48 (36 core + 6 mock/dev/demo + 4 new pages + monitoring)
+# Tests: npm run test (16 tests, monitoring module)
 ```

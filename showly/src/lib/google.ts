@@ -1,16 +1,31 @@
-export async function refreshGoogleToken(refreshToken: string): Promise<string | null> {
+export async function refreshGoogleToken(refreshToken: string): Promise<string> {
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    throw new Error("Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET env vars");
+  }
+
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       refresh_token: refreshToken,
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
       grant_type: "refresh_token",
     }),
   });
+
   const data = await res.json();
-  return data.access_token ?? null;
+
+  if (!res.ok) {
+    const detail = data.error_description || data.error || JSON.stringify(data);
+    throw new Error(`Google token refresh failed (${res.status}): ${detail}`);
+  }
+
+  if (!data.access_token) {
+    throw new Error("Google token refresh returned no access_token");
+  }
+
+  return data.access_token;
 }
 
 export async function getCalendarEvents(
