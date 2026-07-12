@@ -5,7 +5,7 @@ Last updated: 2026-07-12 6:15 AM
 
 ## What Showly Does (In Plain English)
 
-Showly is an automated receptionist for salons, barbershops, spas, and similar businesses.
+Showly is an automated receptionist for **any service business in the USA** — salons, barbershops, dentists, auto repair, pet grooming, massage, spas, legal offices, medical offices, and more.
 
 **How it works:**
 1. Business owner signs up and connects their Google Calendar (2 clicks)
@@ -16,6 +16,8 @@ Showly is an automated receptionist for salons, barbershops, spas, and similar b
 3. Customer taps the link, sees 2 big buttons: **Check In** or **Opt Out**
 4. Calendar updates in real time — owner sees everything on their dashboard
 5. When credits run out, dashboard locks and prompts to buy more ($30/1000 credits)
+
+**Target market:** Any appointment-based business in the USA. Small barbershops to large medical spas.
 
 **Who pays:** The business owner. $30 for 1000 texts. ~70% profit margin.
 
