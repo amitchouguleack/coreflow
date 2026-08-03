@@ -1,0 +1,80 @@
+@model GovAudit360.Models.Permit
+
+@{
+    ViewData["Title"] = "Create Permit";
+    ViewBag.Active = "Permits";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-0">Create New Permit Request</h2>
+        <p class="text-muted">Fill out the form to submit a new permit application</p>
+    </div>
+    <a href="/" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Dashboard
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label"></label>
+                        <input asp-for="Title" class="form-control" placeholder="Enter permit title" required />
+                        <span asp-validation-for="Title" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label asp-for="PermitNumber" class="form-label"></label>
+                        <input asp-for="PermitNumber" class="form-control" placeholder="e.g., PERMIT-2024-001" />
+                        <span asp-validation-for="PermitNumber" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Description" class="form-label"></label>
+                <textarea asp-for="Description" class="form-control" rows="4" placeholder="Detailed description of the permit request..."></textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="SubmittedById" class="form-label"></label>
+                <select asp-for="SubmittedById" class="form-select">
+                    <option value="1">Admin User (ID: 1)</option>
+                    <option value="4" selected>Submitter 1 (ID: 4)</option>
+                    <option value="5">Submitter 2 (ID: 5)</option>
+                </select>
+                <span asp-validation-for="SubmittedById" class="text-danger"></span>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i> Submit Permit Request
+                </button>
+                <a href="/" class="btn btn-outline-secondary ms-2">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelector('form').addEventListener('submit', function(e) {
+            const required = this.querySelectorAll('[required]');
+            let valid = true;
+            required.forEach(function(field) {
+                if (!field.value.trim()) {
+                    valid = false;
+                    field.classList.add('is-invalid');
+                }
+            });
+            if (!valid) {
+                e.preventDefault();
+            }
+        });
+    </script>
+}

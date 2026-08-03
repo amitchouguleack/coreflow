@@ -1,0 +1,159 @@
+@model List<GovAudit360.Models.Permit>
+
+@{
+    ViewData["Title"] = "Permit Dashboard";
+    ViewBag.Active = "Permits";
+    var summary = (GovAudit360.Models.PermitSummary)ViewBag.Summary;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-0">Permit Dashboard</h2>
+        <p class="text-muted">Manage and track permit applications</p>
+    </div>
+    <a href="/Permit/Create" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> New Permit Request
+    </a>
+</div>
+
+@if (summary != null)
+{
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">Total</h5>
+                <p class="display-4">@summary.TotalPermits</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">Pending</h5>
+                <p class="display-4">@summary.PendingCount</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">Approved</h5>
+                <p class="display-4">@summary.ApprovedCount</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <h5 class="card-title">Rejected</h5>
+                <p class="display-4">@summary.RejectedCount</p>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">Active Permits</h5>
+    </div>
+    <div class="card-body">
+        @if (Model.Any())
+        {
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Permit Number</th>
+                        <th>Title</th>
+                        <th>Submitted By</th>
+                        <th>Submitted At</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var permit in Model)
+                    {
+                        string statusClass = permit.Status switch
+                        {
+                            "Approved" => "success",
+                            "Rejected" => "danger",
+                            _ => "warning"
+                        };
+
+                        <tr data-permit-id="@permit.PermitId">
+                            <td><strong>@permit.PermitNumber</strong></td>
+                            <td>@permit.Title</td>
+                            <td><small class="text-muted">ID: @permit.SubmittedById</small></td>
+                            <td><small>@permit.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</small></td>
+                            <td>
+                                <span class="badge bg-@statusClass">@permit.Status</span>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-outline-primary" 
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#auditModal@permit.PermitId">
+                                        <i class="bi bi-clock"></i> Audit
+                                    </button>
+                                    <a href="/Permit/Details/@permit.PermitId" class="btn btn-outline-secondary">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <div class="alert alert-info">No permits found.</div>
+        }
+    </div>
+</div>
+
+@foreach (var permit in Model)
+{
+    <div class="modal fade" id="auditModal@permit.PermitId" tabindex="-1" aria-labelledby="auditLabel@permit.PermitId" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="auditLabel@permit.PermitId">Audit History - @permit.PermitNumber</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="auditHistory@permit.PermitId" data-permit-id="@permit.PermitId">
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" role="status"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            @foreach (var permit in Model)
+            {
+                loadAuditHistory(@permit.PermitId, '@permit.PermitNumber');
+            }
+
+            function loadAuditHistory(permitId, permitNumber) {
+                var container = document.getElementById('auditHistory' + permitId);
+                fetch('/Audit/ByPermit?permitId=' + permitId)
+                    .then(response => response.text())
+                    .then(html => {
+                        container.innerHTML = html;
+                    })
+                    .catch(error => {
+                        container.innerHTML = '<div class="alert alert-danger">Error loading audit history</div>';
+                    });
+            }
+        });
+    </script>
+}

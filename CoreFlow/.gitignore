@@ -1,0 +1,48 @@
+# See https://help.github.com/articles/ignoring-files for more about ignoring files.
+
+# default - build artifacts
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+*.cache
+*.log
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# Rider
+.idea/
+
+# Database
+*.db
+*.sqlite
+*.sqlcipher
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary
+tmp/
+temp/
+
+# NuGet
+packages/
+
+# Docker
+.docker/
+
+# User files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Output from tests
+[TestResults]
+
+# Runtime files
+*.dotCover
